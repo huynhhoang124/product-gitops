@@ -1,0 +1,3 @@
+# Thay đổi production phải có Release Manager (TV1) duyệt
+/overlays/production/ @huynhhoang124
+/argocd/ @huynhhoang124

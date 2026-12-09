@@ -1,0 +1,21 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: product-prod
+resources:
+  - ../../base
+labels:
+  - pairs:
+      env: production
+# Chỉ đổi qua PR promote (CODEOWNERS: Release Manager duyệt).
+# Dùng digest đã chạy trên staging (build once, deploy many):
+#   kustomize edit set image product-web=docker.io/DOCKERHUB_USER/product-web@sha256:<DIGEST>
+images:
+  - name: product-web
+    newName: docker.io/DOCKERHUB_USER/product-web
+    digest: sha256:CHANGE_ME_DIGEST
+patches:
+  - target: { kind: Service, name: web }
+    patch: |-
+      - op: replace
+        path: /spec/ports/0/nodePort
+        value: 30090

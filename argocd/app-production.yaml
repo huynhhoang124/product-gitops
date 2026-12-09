@@ -1,0 +1,27 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: product-prod
+  namespace: argocd
+  annotations:
+    notifications.argoproj.io/subscribe.on-deployed.discord: ""
+    notifications.argoproj.io/subscribe.on-sync-failed.discord: ""
+    notifications.argoproj.io/subscribe.on-health-degraded.discord: ""
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/huynhhoang124/product-gitops.git
+    targetRevision: main
+    path: overlays/production
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: product-prod
+  syncPolicy:
+    # Continuous Delivery: overlays/production chỉ đổi qua PR promote có Release Manager duyệt,
+    # nên auto-sync ở đây nghĩa là "deploy khi PR được merge".
+    # Không bật selfHeal: drift trên prod hiện OutOfSync + báo Discord để người quyết định.
+    automated:
+      prune: true
+      selfHeal: false
+    syncOptions:
+      - CreateNamespace=true

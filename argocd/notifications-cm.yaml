@@ -1,0 +1,50 @@
+# Webhook Discord nằm trong Secret argocd-notifications-secret (key discord-webhook-url),
+# tạo bằng scripts/install-argocd.sh, không commit vào Git.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: argocd-notifications-cm
+  namespace: argocd
+data:
+  service.webhook.discord: |
+    url: $discord-webhook-url
+    headers:
+      - name: Content-Type
+        value: application/json
+
+  template.app-deployed: |
+    webhook:
+      discord:
+        method: POST
+        body: |
+          {"content": ":white_check_mark: **{{.app.metadata.name}}** deploy xong. Git `{{.app.status.sync.revision | trunc 7}}`, image `{{range .app.status.summary.images}}{{.}} {{end}}`"}
+
+  template.app-sync-failed: |
+    webhook:
+      discord:
+        method: POST
+        body: |
+          {"content": ":x: **{{.app.metadata.name}}** sync lỗi: " , "embeds": [{"description": {{toJson .app.status.operationState.message}}}]}
+
+  template.app-health-degraded: |
+    webhook:
+      discord:
+        method: POST
+        body: |
+          {"content": ":warning: **{{.app.metadata.name}}** Degraded (health: {{.app.status.health.status}})"}
+
+  trigger.on-deployed: |
+    - description: Sync xong và Healthy, báo 1 lần cho mỗi revision
+      oncePer: app.status.operationState?.syncResult?.revision
+      send: [app-deployed]
+      when: app.status.operationState != nil and app.status.operationState.phase in ['Succeeded'] and app.status.health.status == 'Healthy'
+
+  trigger.on-sync-failed: |
+    - description: Sync lỗi
+      send: [app-sync-failed]
+      when: app.status.operationState != nil and app.status.operationState.phase in ['Error', 'Failed']
+
+  trigger.on-health-degraded: |
+    - description: Ứng dụng Degraded
+      send: [app-health-degraded]
+      when: app.status.health.status == 'Degraded'

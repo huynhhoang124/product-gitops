@@ -1,0 +1,4 @@
+# Cluster nằm trong LAN nên webhook GitHub không vào được; Argo CD phải poll Git.
+# Mặc định 180s, rút xuống 60s để demo không phải chờ lâu.
+data:
+  timeout.reconciliation: 60s
