@@ -6,12 +6,13 @@ resources:
 labels:
   - pairs:
       env: staging
-# CI (TV3) cập nhật dòng newTag bằng:
-#   kustomize edit set image product-web=docker.io/DOCKERHUB_USER/product-web:<SHA>
+# Đang dùng image mẫu traefik/whoami để thử khi chưa có image thật.
+# CI (TV3) thay bằng image thật:
+#   kustomize edit set image product-web=docker.io/<DOCKERHUB_USER>/product-web:<SHA>
 images:
   - name: product-web
-    newName: docker.io/DOCKERHUB_USER/product-web
-    newTag: CHANGE_ME_SHA
+    newName: docker.io/traefik/whoami
+    newTag: v1.12.0
 patches:
   - target: { kind: Service, name: web }
     patch: |-

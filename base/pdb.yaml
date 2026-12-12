@@ -1,0 +1,10 @@
+# Drain node vẫn giữ ít nhất 1 Pod web phục vụ
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: web
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: web

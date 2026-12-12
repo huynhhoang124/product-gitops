@@ -1,0 +1,42 @@
+# Image product-web phải được ký bằng cosign keyless từ workflow CI của repo product-web trên nhánh main.
+# Image khác (postgres, curl của analysis, image mẫu whoami) không bị kiểm tra.
+apiVersion: policies.kyverno.io/v1
+kind: ImageValidatingPolicy
+metadata:
+  name: verify-product-web-signature
+spec:
+  webhookConfiguration:
+    timeoutSeconds: 30
+  failurePolicy: Fail
+  validationActions: [Deny]
+  matchConstraints:
+    namespaceSelector:
+      matchExpressions:
+        - key: kubernetes.io/metadata.name
+          operator: In
+          values: [product-staging, product-prod]
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE]
+        resources: [pods]
+  matchImageReferences:
+    - glob: "docker.io/*/product-web*"
+  validationConfigurations:
+    mutateDigest: false
+    verifyDigest: false
+    required: true
+  attestors:
+    - name: ci
+      cosign:
+        keyless:
+          identities:
+            - issuer: https://token.actions.githubusercontent.com
+              subjectRegExp: '^https://github\.com/huynhhoang124/product-web/\.github/workflows/.+@refs/heads/main$'
+        ctlog:
+          url: https://rekor.sigstore.dev
+  validations:
+    - expression: >-
+        images.containers.all(image,
+          !image.contains('/product-web') || verifyImageSignatures(image, [attestors.ci]) > 0)
+      message: "Image product-web chưa được ký bởi CI của huynhhoang124/product-web (nhánh main)"

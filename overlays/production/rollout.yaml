@@ -1,0 +1,33 @@
+# Canary cho production. Lấy pod template từ Deployment `web` (workloadRef),
+# nên probe, limits, topology spread và image (do kustomize/CI đặt) dùng chung với base.
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+metadata:
+  name: web
+  labels:
+    app: web
+spec:
+  replicas: 2
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels:
+      app: web
+  workloadRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: web
+    scaleDown: never # Deployment đã để replicas 0 trong Git; Argo CD giữ đúng như vậy
+  # Bản mới không Ready trong 120s (image lỗi, crash, probe đỏ) thì tự hủy về bản cũ
+  progressDeadlineSeconds: 120
+  progressDeadlineAbort: true
+  strategy:
+    canary:
+      # Không trafficRouting: tỉ lệ theo số Pod. 2 replica, 50% = 1 Pod mới + 1 Pod cũ
+      steps:
+        - setWeight: 50
+        - analysis:
+            templates:
+              - templateName: canary-check
+              # Khi TV5 đã chạy Prometheus, mở dòng dưới để đo tỉ lệ lỗi 5xx:
+              # - templateName: error-rate
+        - setWeight: 100

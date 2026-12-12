@@ -3,19 +3,27 @@ kind: Kustomization
 namespace: product-prod
 resources:
   - ../../base
+  - rollout.yaml
+  - analysis.yaml
 labels:
   - pairs:
       env: production
 # Chỉ đổi qua PR promote (CODEOWNERS: Release Manager duyệt).
-# Dùng digest đã chạy trên staging (build once, deploy many):
-#   kustomize edit set image product-web=docker.io/DOCKERHUB_USER/product-web@sha256:<DIGEST>
+# Đang dùng image mẫu traefik/whoami v1.12.0. CI thay bằng digest đã chạy trên staging (build once, deploy many):
+#   kustomize edit set image product-web=docker.io/<DOCKERHUB_USER>/product-web@sha256:<DIGEST>
 images:
   - name: product-web
-    newName: docker.io/DOCKERHUB_USER/product-web
-    digest: sha256:CHANGE_ME_DIGEST
+    newName: docker.io/traefik/whoami
+    digest: sha256:c4717a8d1f0134a7444e24f881160e033991f23027c6c5a9a3f8fd22e70d1d44
 patches:
   - target: { kind: Service, name: web }
     patch: |-
       - op: replace
         path: /spec/ports/0/nodePort
         value: 30090
+  # Pod do Rollout chạy (canary); Deployment chỉ giữ pod template và image cho Rollout đọc
+  - target: { kind: Deployment, name: web }
+    patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 0

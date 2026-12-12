@@ -32,6 +32,9 @@ spec:
             matchLabels:
               app: web
       terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsUser: 10001
+        runAsNonRoot: true
       containers:
         - name: web
           image: product-web
@@ -39,6 +42,9 @@ spec:
             - name: http
               containerPort: 8000
           env:
+            # Chỉ để image mẫu traefik/whoami nghe cổng 8000; app thật bỏ qua biến này
+            - name: WHOAMI_PORT_NUMBER
+              value: "8000"
             - name: DB_HOST
               value: postgres
             - name: DB_PORT
@@ -69,5 +75,4 @@ spec:
             requests: { cpu: 50m, memory: 128Mi }
             limits: { cpu: 500m, memory: 256Mi }
           securityContext:
-            runAsNonRoot: true
             allowPrivilegeEscalation: false

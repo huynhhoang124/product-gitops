@@ -1,0 +1,66 @@
+# canary-check: gọi Service web 30 lần trong lúc 1 Pod mới + 1 Pod cũ cùng nhận request.
+# Pod mới trả lỗi thì curl -f fail, Job fail, Rollout hủy và giữ bản cũ.
+# Không cần Prometheus nên chạy được ngay trên Plan B.
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata:
+  name: canary-check
+spec:
+  metrics:
+    - name: http-check
+      count: 1
+      failureLimit: 0
+      provider:
+        job:
+          spec:
+            backoffLimit: 0
+            ttlSecondsAfterFinished: 600
+            template:
+              spec:
+                restartPolicy: Never
+                securityContext:
+                  runAsNonRoot: true
+                  runAsUser: 100
+                containers:
+                  - name: curl
+                    image: curlimages/curl:8.24.0
+                    command:
+                      - sh
+                      - -c
+                      - |
+                        for i in $(seq 1 30); do
+                          curl -fsS -o /dev/null --max-time 2 http://web/health/ready || { echo "lần $i lỗi"; exit 1; }
+                          curl -fsS -o /dev/null --max-time 2 http://web/version || { echo "lần $i lỗi /version"; exit 1; }
+                          sleep 1
+                        done
+                        echo "30/30 OK"
+                    resources:
+                      requests: { cpu: 10m, memory: 16Mi }
+                      limits: { cpu: 100m, memory: 32Mi }
+                    securityContext:
+                      allowPrivilegeEscalation: false
+---
+# error-rate: tỉ lệ request 5xx trong namespace product-prod, từ metric http_requests_total của app.
+# Cần Prometheus của TV5; sửa args prometheus-address nếu Service Prometheus khác tên.
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata:
+  name: error-rate
+spec:
+  args:
+    - name: prometheus-address
+      value: http://prometheus.monitoring.svc:9090
+  metrics:
+    - name: error-rate
+      interval: 20s
+      count: 3
+      failureLimit: 1
+      # Chưa có request thì kết quả rỗng/NaN, coi là đạt
+      successCondition: len(result) == 0 || isNaN(result[0]) || result[0] < 0.05
+      provider:
+        prometheus:
+          address: "{{args.prometheus-address}}"
+          query: |
+            sum(rate(http_requests_total{namespace="product-prod",status=~"5.*"}[1m]))
+            /
+            sum(rate(http_requests_total{namespace="product-prod"}[1m]))

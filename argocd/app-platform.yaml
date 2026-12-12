@@ -1,0 +1,18 @@
+# Chính sách Kyverno quản lý bằng GitOps như ứng dụng (Kyverno cài trước bằng scripts/install-platform.sh)
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: platform-policies
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/huynhhoang124/product-gitops.git
+    targetRevision: main
+    path: platform/policies
+  destination:
+    server: https://kubernetes.default.svc
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

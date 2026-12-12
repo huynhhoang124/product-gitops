@@ -15,13 +15,16 @@ flowchart LR
   subgraph cluster[K3s cluster]
     argo[Argo CD<br/>poll Git 60s]
     nsS[ns product-staging<br/>web x2 + postgres]
-    nsP[ns product-prod<br/>web x2 + postgres]
+    nsP[ns product-prod<br/>Rollout canary x2 + postgres]
+    kyv[Kyverno<br/>chặn latest, thiếu limits, image chưa ký]
   end
 
   stg -. pull .-> argo
   prod -. pull .-> argo
   argo -->|auto sync + self heal| nsS
   argo -->|auto sync khi merge| nsP
+  kyv -. kiểm tra Pod .-> nsS
+  kyv -. kiểm tra Pod .-> nsP
   hub -. pull image .-> nsS
   hub -. pull image .-> nsP
   argo -->|notifications| discord([Discord])

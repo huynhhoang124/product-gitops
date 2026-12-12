@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Cài Argo CD và 2 Application. Chạy trên M1 (k3s-server), từ bất kỳ đâu trong repo này.
-# Trước đó: cluster 3 node Ready, đã chạy scripts/bootstrap-db-secret.sh.
+# Trước đó: cluster Ready, đã chạy scripts/bootstrap-db-secret.sh và scripts/install-platform.sh.
 # Tùy chọn: export DISCORD_WEBHOOK_URL=https://discord.com/api/webhooks/...
 set -euo pipefail
 
@@ -28,8 +28,8 @@ else
 fi
 kubectl apply -f argocd/notifications-cm.yaml
 
-echo ">> Application staging + production"
-kubectl apply -f argocd/app-staging.yaml -f argocd/app-production.yaml
+echo ">> Application: chính sách Kyverno, staging, production"
+kubectl apply -f argocd/app-platform.yaml -f argocd/app-staging.yaml -f argocd/app-production.yaml
 
 cat <<EOF
 
