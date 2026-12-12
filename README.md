@@ -64,7 +64,8 @@ Cập nhật staging (job trên `main` của product-web):
 
 PR promote: tạo nhánh `promote/<SHA>`, sửa `overlays/production` bằng
 `kustomize edit set image product-web=docker.io/DOCKERHUB_USER/product-web@<digest>` (digest lấy từ output `digest` của `docker/build-push-action`), push nhánh bằng deploy key, rồi
-`gh pr create -R huynhhoang124/product-gitops ...` với `GH_TOKEN` là fine-grained token chỉ có quyền **Pull requests: write** trên repo này.
+`gh pr create -R huynhhoang124/product-gitops ...` với `GH_TOKEN` = secret `GITOPS_PR_TOKEN`.
+Token fine-grained chỉ tạo được cho repo của chính chủ token, nên TV3 (collaborator) dùng **classic token scope `public_repo`**; chủ repo đặt secret vì repo cá nhân không cấp quyền admin cho collaborator.
 PR do token của TV3 mở, nên Release Manager duyệt được (không tự duyệt PR của chính mình).
 
 ## Dựng từ đầu (thứ tự)
