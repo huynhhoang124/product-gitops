@@ -157,6 +157,17 @@ kubectl -n product-staging run t3 --image=docker.io/<DOCKERHUB_USER>/product-web
 | App | `/version` trả đúng SHA `6962618…` ở cả 30080 và 30090; `/health/ready` 200; tạo/đọc/xóa sản phẩm qua Postgres OK; Pod chạy UID 10001 |
 | Chữ ký | Kyverno `verify-product-web-signature` kiểm chữ ký cosign keyless (attestor `ci`, digest `sha256:16a83…`) và cho Pod qua |
 
+### Vòng đầy đủ với bản mới (2026-12-12, PR #11 của TV2 thêm `/metrics`, commit 489d670)
+
+| Chỉ số | Kết quả (1 lần đo, cụm thử 1 node) |
+|---|---|
+| CI trên `main` (test → build-scan-push → update-gitops) | ~3m06s |
+| Merge → staging trả SHA mới | 285s (gồm CI và Argo CD poll 60s) |
+| Request lỗi khi rolling update staging | 0 / 644 |
+| PR promote → canary production xong | 82s: 50% → AnalysisRun `canary-check` Successful (~52s) → 100% |
+| Request lỗi trên production trong canary | 0 / 53 |
+| `/metrics` | `product_web_build_info{sha="489d670…"}`, `http_requests_total{method,path,status}` có số liệu |
+
 Chưa thử: thông báo Discord (chưa có webhook), canary bị AnalysisRun đánh trượt (cần app trả lỗi mà vẫn Ready, dùng nhánh `demo/bug-logic` của TV2).
 Đây là số đo trên máy thử, không phải số chính thức của cụm 3 node.
 
