@@ -137,6 +137,20 @@ kubectl -n product-staging run t3 --image=docker.io/<DOCKERHUB_USER>/product-web
 
 **Synced và Healthy:** Synced = cluster khớp Git. Healthy = Pod qua readiness probe. Có thể Synced mà vẫn Degraded (ví dụ image lỗi).
 
+## Kết quả thử (2026-12-12, K3s v1.37.3 1 node chạy trong Docker, image mẫu whoami)
+
+| Việc | Kết quả |
+|---|---|
+| `bootstrap-db-secret.sh` → `install-platform.sh` → `install-argocd.sh` | Chạy hết, không lỗi |
+| 3 Application | `platform-policies`, `product-staging`, `product-prod` đều Synced + Healthy; NodePort 30080/30090 trả 200 |
+| Chính sách | Pod tag latest, Pod thiếu limits, Pod product-web không ký: cả 3 bị từ chối. Pod hợp lệ vẫn tạo được |
+| Drift | `scale --replicas=5` trên staging, Self Heal đưa về 2 sau ~1s |
+| Canary bản tốt (whoami v1.11.0) | 50% → AnalysisRun Successful → 100% sau ~57s |
+| Canary bản lỗi (nginx chạy root) | Pod mới CrashLoopBackOff, Rollout tự hủy sau ~124s, Pod cũ vẫn trả 200 suốt quá trình |
+
+Chưa thử: thông báo Discord (chưa có webhook), Pod product-web có chữ ký thật (chưa có CI), canary bị AnalysisRun đánh trượt (cần app trả lỗi mà vẫn Ready, dùng nhánh `demo/bug-logic` của TV2).
+Đây là số đo trên máy thử, không phải số chính thức của cụm 3 node.
+
 ## Giới hạn
 
 - Không HA: 1 control plane, Postgres 1 instance trên PVC `local-path` gắn với worker-01. Không drain worker-01 khi demo.

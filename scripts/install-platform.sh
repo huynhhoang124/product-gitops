@@ -9,11 +9,11 @@ KYVERNO_VERSION="${KYVERNO_VERSION:-v1.20.0}"
 
 echo ">> Argo Rollouts ${ROLLOUTS_VERSION}"
 kubectl create namespace argo-rollouts --dry-run=client -o yaml | kubectl apply -f -
-kubectl apply -n argo-rollouts \
+# CRD Rollouts cũng vượt giới hạn annotation của client-side apply
+kubectl apply -n argo-rollouts --server-side --force-conflicts \
   -f "https://github.com/argoproj/argo-rollouts/releases/download/${ROLLOUTS_VERSION}/install.yaml"
 
 echo ">> Kyverno ${KYVERNO_VERSION}"
-# CRD Kyverno lớn, phải server-side apply
 kubectl apply --server-side --force-conflicts \
   -f "https://github.com/kyverno/kyverno/releases/download/${KYVERNO_VERSION}/install.yaml"
 
