@@ -12,7 +12,7 @@ labels:
 # Đang dùng image mẫu traefik/whoami v1.12.0. CI thay bằng digest đã chạy trên staging (build once, deploy many):
 #   kustomize edit set image product-web=docker.io/<DOCKERHUB_USER>/product-web@sha256:<DIGEST>
 images:
-- digest: sha256:16a838e6c8137fe4c5123ccf0fca73dea852e548b499174b2cb8a489961dcd0c
+- digest: sha256:8723f6587aae38e6140a80c57dfd3a207cfc208424c1ff6708201c90cc5d99e3
   name: product-web
   newName: docker.io/thanhdat1182005/product-web
   # Pod do Rollout chạy (canary); Deployment chỉ giữ pod template và image cho Rollout đọc
