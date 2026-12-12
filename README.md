@@ -149,7 +149,15 @@ kubectl -n product-staging run t3 --image=docker.io/<DOCKERHUB_USER>/product-web
 | Canary bản tốt (whoami v1.11.0) | 50% → AnalysisRun Successful → 100% sau ~57s |
 | Canary bản lỗi (nginx chạy root) | Pod mới CrashLoopBackOff, Rollout tự hủy sau ~124s, Pod cũ vẫn trả 200 suốt quá trình |
 
-Chưa thử: thông báo Discord (chưa có webhook), Pod product-web có chữ ký thật (chưa có CI), canary bị AnalysisRun đánh trượt (cần app trả lỗi mà vẫn Ready, dùng nhánh `demo/bug-logic` của TV2).
+### Thử lại với image thật (2026-12-12, sau khi CI đẩy `thanhdat1182005/product-web` commit 6962618)
+
+| Việc | Kết quả |
+|---|---|
+| 3 Application | Synced + Healthy với image thật: staging `:6962618…`, production `@sha256:16a838e6…` (cùng digest) |
+| App | `/version` trả đúng SHA `6962618…` ở cả 30080 và 30090; `/health/ready` 200; tạo/đọc/xóa sản phẩm qua Postgres OK; Pod chạy UID 10001 |
+| Chữ ký | Kyverno `verify-product-web-signature` kiểm chữ ký cosign keyless (attestor `ci`, digest `sha256:16a83…`) và cho Pod qua |
+
+Chưa thử: thông báo Discord (chưa có webhook), canary bị AnalysisRun đánh trượt (cần app trả lỗi mà vẫn Ready, dùng nhánh `demo/bug-logic` của TV2).
 Đây là số đo trên máy thử, không phải số chính thức của cụm 3 node.
 
 ## Giới hạn
