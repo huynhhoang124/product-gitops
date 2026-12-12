@@ -12,7 +12,7 @@ labels:
 images:
 - name: product-web
   newName: docker.io/thanhdat1182005/product-web
-  newTag: 69626189335bed3bbedf6cbbdd1d848e2a343908
+  newTag: 489d670fdbf4b1fbfe8e32537a1d21ba55d2b657
 patches:
 - patch: |-
     - op: replace
