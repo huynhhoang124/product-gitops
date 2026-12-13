@@ -1,0 +1,10 @@
+apiVersion: 1
+providers:
+  - name: product-web
+    folder: Product
+    type: file
+    disableDeletion: true
+    # Dashboard sửa trong Git (dashboards/product-web.json), sửa trên UI sẽ không lưu được
+    allowUiUpdates: false
+    options:
+      path: /etc/grafana/dashboards
