@@ -1,0 +1,7 @@
+time,node,selector,pods_evicted,drain_seconds,all_ready_seconds
+2026-12-11T16:07:17+00:00,k3s-worker-02,app=web,standin=true,1,14.2,26.4
+2026-12-11T16:12:15+00:00,k3s-worker-02,app=web,standin=true,2,20.8,30.0
+2026-12-11T16:17:16+00:00,k3s-worker-02,app=web,standin=true,2,15.8,28.0
+2026-12-13T04:12:27+00:00,k3s-worker-02,"app=web",2,10.7,42.2
+2026-12-13T04:17:53+00:00,k3s-worker-02,"app=web",2,8.5,15.2
+2026-12-13T04:28:48+00:00,k3s-worker-02,"app=web",2,9.4,57.9

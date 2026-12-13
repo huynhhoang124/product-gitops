@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: coredns-custom
+  namespace: kube-system
+data:
+  # VirtualBox NAT đẩy search domain rác "DHCP HOST" vào Pod; DNS nhà mạng trả IP lạ cho *.HOST
+  # (vd github.com.HOST -> 45.11.104.33, chứng chỉ tự ký) làm Argo CD không kéo được repo.
+  bogus-search.server: |
+    HOST:53 DHCP:53 {
+      template ANY ANY {
+        rcode NXDOMAIN
+      }
+    }

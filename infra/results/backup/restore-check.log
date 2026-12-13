@@ -1,0 +1,6 @@
+FILE /backup/product-20261213-050314.sql 1943 byte
+== bảng và số dòng trong DB gốc
+products|3
+== khôi phục vào DB restore_check
+products 3
+RESTORE-OK

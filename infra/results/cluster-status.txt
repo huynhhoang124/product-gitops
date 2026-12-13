@@ -1,0 +1,64 @@
+# Tình trạng cụm K3s – chụp lúc 2026-12-13T05:06Z
+
+## Node
+NAME            STATUS   ROLES           AGE     VERSION         INTERNAL-IP      EXTERNAL-IP   OS-IMAGE             KERNEL-VERSION       CONTAINER-RUNTIME          APP    DB
+k3s-prod        Ready    worker          121m    v1.34.13+k3s1   100.101.99.44    <none>        Ubuntu 24.04.3 LTS   6.8.0-155-generic    containerd://2.2.10-k3s1   true   true
+k3s-server      Ready    control-plane   3d9h    v1.34.13+k3s1   100.68.250.114   <none>        Ubuntu 24.04.3 LTS   6.8.0-155-generic    containerd://2.2.10-k3s1          
+k3s-worker-02   Ready    worker          2d18h   v1.34.13+k3s1   100.66.137.1     <none>        Ubuntu 22.04.5 LTS   5.15.0-208-generic   containerd://2.2.10-k3s1   true   
+
+## Tài nguyên
+NAME            CPU(cores)   CPU(%)   MEMORY(bytes)   MEMORY(%)   
+k3s-prod        139m         6%       927Mi           23%         
+k3s-server      903m         45%      2268Mi          57%         
+k3s-worker-02   112m         5%       829Mi           27%         
+
+## Argo CD
+NAME                SYNC STATUS   HEALTH STATUS
+platform-policies   Synced        Healthy
+product-prod        Synced        Healthy
+product-staging     Synced        Healthy
+
+## Pod app
+NAME                   READY   STATUS    RESTARTS   AGE    IP           NODE            NOMINATED NODE   READINESS GATES
+postgres-0             1/1     Running   0          103m   10.42.2.15   k3s-prod        <none>           <none>
+web-7676fbf7f9-t87vs   1/1     Running   0          38s    10.42.1.62   k3s-worker-02   <none>           <none>
+web-7676fbf7f9-x8pls   1/1     Running   0          66m    10.42.2.26   k3s-prod        <none>           <none>
+NAME                   READY   STATUS    RESTARTS   AGE     IP           NODE            NOMINATED NODE   READINESS GATES
+postgres-0             1/1     Running   0          103m    10.42.2.16   k3s-prod        <none>           <none>
+web-569c967c65-2f9nn   1/1     Running   0          2m17s   10.42.1.61   k3s-worker-02   <none>           <none>
+web-569c967c65-zszs8   1/1     Running   0          64m     10.42.2.28   k3s-prod        <none>           <none>
+
+## PDB, PVC, CronJob sao lưu
+### product-staging
+NAME                             MIN AVAILABLE   MAX UNAVAILABLE   ALLOWED DISRUPTIONS   AGE
+poddisruptionbudget.policy/web   1               N/A               1                     103m
+
+NAME                                    STATUS   VOLUME                                     CAPACITY   ACCESS MODES   STORAGECLASS   VOLUMEATTRIBUTESCLASS   AGE
+persistentvolumeclaim/data-postgres-0   Bound    pvc-7701e0ee-2dfc-4556-b7b9-725ea535c796   1Gi        RWO            local-path     <unset>                 103m
+persistentvolumeclaim/pg-backup         Bound    pvc-13597901-d9f3-4b3b-b269-579f01f35014   1Gi        RWO            local-path     <unset>                 4m47s
+
+NAME                      SCHEDULE    TIMEZONE   SUSPEND   ACTIVE   LAST SCHEDULE   AGE
+cronjob.batch/pg-backup   0 2 * * *   <none>     False     0        <none>          4m46s
+### product-prod
+NAME                             MIN AVAILABLE   MAX UNAVAILABLE   ALLOWED DISRUPTIONS   AGE
+poddisruptionbudget.policy/web   1               N/A               1                     103m
+
+NAME                                    STATUS   VOLUME                                     CAPACITY   ACCESS MODES   STORAGECLASS   VOLUMEATTRIBUTESCLASS   AGE
+persistentvolumeclaim/data-postgres-0   Bound    pvc-89fa4634-4c2b-4d00-8c2f-b1cafdb27980   1Gi        RWO            local-path     <unset>                 103m
+persistentvolumeclaim/pg-backup         Bound    pvc-0f7c354f-b473-45cd-9205-9fed8b0a5d82   1Gi        RWO            local-path     <unset>                 4m45s
+
+NAME                      SCHEDULE    TIMEZONE   SUSPEND   ACTIVE   LAST SCHEDULE   AGE
+cronjob.batch/pg-backup   0 2 * * *   <none>     False     0        <none>          4m45s
+
+## Nền tảng
+quay.io/argoproj/argo-rollouts:v1.11.0
+reg.kyverno.io/kyverno/kyverno:v1.20.0
+quay.io/argoproj/argocd:v3.6.4
+
+## /version qua NodePort
+staging 100.68.250.114:30080 {"sha":"23a035322e8e9b6157d6eb215a732381a6ae5181"}
+prod    100.68.250.114:30090 {"sha":"23a035322e8e9b6157d6eb215a732381a6ae5181"}
+staging 100.66.137.1:30080 {"sha":"23a035322e8e9b6157d6eb215a732381a6ae5181"}
+prod    100.66.137.1:30090 {"sha":"23a035322e8e9b6157d6eb215a732381a6ae5181"}
+staging 100.101.99.44:30080 {"sha":"23a035322e8e9b6157d6eb215a732381a6ae5181"}
+prod    100.101.99.44:30090 {"sha":"23a035322e8e9b6157d6eb215a732381a6ae5181"}
