@@ -22,6 +22,7 @@ DRILL="${1:?Chọn: error-rate | pod-down | latency | memory}"
 TIMEOUT="${TIMEOUT:-420}"
 STAGING=product-staging
 TEST_NS=tv5-test
+created_ns=0
 APP_STAGING="$GITOPS_REPO/argocd/app-staging.yaml"
 note=""
 
@@ -61,6 +62,11 @@ resume_staging_sync() {
   kubectl apply -f "$APP_STAGING" >/dev/null
 }
 
+create_test_namespace() {
+  kubectl create namespace "$TEST_NS" >/dev/null || die "Không tạo được namespace $TEST_NS. Dừng để giữ nguyên tài nguyên hiện có."
+  created_ns=1
+}
+
 trigger() {
   case "$DRILL" in
     error-rate)
@@ -76,7 +82,7 @@ trigger() {
       local vus="${VUS:-300}" dur="${DURATION:-6m}"
       note="VUS=$vus"
       echo ">> Chạy k6 trong cụm: $vus VU trong $dur vào http://web.$STAGING.svc"
-      kubectl create namespace "$TEST_NS" --dry-run=client -o yaml | kubectl apply -f - >/dev/null
+      create_test_namespace
       kubectl -n "$TEST_NS" create configmap k6-script --from-file=k6.js="$WEB_REPO/loadtest/k6.js" \
         --dry-run=client -o yaml | kubectl apply -f - >/dev/null
       kubectl -n "$TEST_NS" apply -f - >/dev/null <<EOF
@@ -117,7 +123,7 @@ EOF
       echo ">> $NODE: tổng $(( ${total%.*} / 1048576 )) MiB, trống $(( ${avail%.*} / 1048576 )) MiB; giữ thêm $mib MiB để lên $target"
       [ "$mib" -ge 64 ] || die "node đã gần ngưỡng, không cần giữ thêm (mib=$mib)"
       note="$NODE giữ ${mib}MiB"
-      kubectl create namespace "$TEST_NS" --dry-run=client -o yaml | kubectl apply -f - >/dev/null
+      create_test_namespace
       # Ghi file vào emptyDir trên RAM: chiếm đúng số MiB, tính vào cgroup của Pod
       kubectl -n "$TEST_NS" apply -f - >/dev/null <<EOF
 apiVersion: v1
@@ -156,7 +162,9 @@ restore() {
     pod-down)
       resume_staging_sync ;;
     latency|memory)
-      kubectl delete namespace "$TEST_NS" --wait=false >/dev/null 2>&1 || true ;;
+      if [ "$created_ns" = 1 ]; then
+        kubectl delete namespace "$TEST_NS" --wait=false >/dev/null || echo "Không xóa được namespace $TEST_NS" >&2
+      fi ;;
   esac
 }
 trap 'restore' EXIT
