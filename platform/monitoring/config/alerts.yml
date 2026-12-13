@@ -1,0 +1,50 @@
+# 4 cảnh báo của product-web. Cách làm từng cảnh báo bật: platform/monitoring/README.md
+groups:
+  - name: product-web
+    rules:
+      # Cùng công thức với AnalysisTemplate error-rate (overlays/production/analysis.yaml), ngưỡng 5%
+      - alert: WebHighErrorRate
+        expr: |
+          sum by (namespace) (rate(http_requests_total{job="product-web", status=~"5.."}[1m]))
+            /
+          sum by (namespace) (rate(http_requests_total{job="product-web"}[1m]))
+            > 0.05
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.namespace }}: tỉ lệ lỗi 5xx {{ $value | humanizePercentage }}"
+          description: "Hơn 5% request vào product-web trả 5xx trong 1 phút liên tục."
+
+      # Mong muốn 2 Pod web. Khi Pod biến mất hẳn (scale 0, mất node) thì không còn chuỗi `up`,
+      # nên dùng thêm absent() cho từng namespace (absent trả 1, trừ 1 để giá trị là 0 Pod).
+      - alert: WebPodDown
+        expr: |
+          sum by (namespace) (up{job="product-web"}) < 2
+            or (absent(up{job="product-web", namespace="product-staging"}) - 1)
+            or (absent(up{job="product-web", namespace="product-prod"}) - 1)
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.namespace }}: chỉ còn {{ $value }} Pod web chạy (mong muốn 2)"
+          description: "Số Pod web trả /metrics thấp hơn 2 trong 1 phút liên tục."
+
+      # Trung bình thời gian blackbox gọi GET /products qua Service web
+      - alert: WebHighLatency
+        expr: avg_over_time(probe_duration_seconds{job="blackbox"}[1m]) > 0.5
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.namespace }}: GET /products mất {{ $value | humanizeDuration }}"
+          description: "Độ trễ trung bình 1 phút vượt 500 ms (local đo p95 khoảng 50 ms)."
+
+      - alert: NodeMemoryHigh
+        expr: (1 - node_memory_MemAvailable_bytes{job="node"} / node_memory_MemTotal_bytes{job="node"}) > 0.85
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.node }}: RAM dùng {{ $value | humanizePercentage }}"
+          description: "Node dùng hơn 85% RAM trong 2 phút liên tục, Pod có thể bị OOM hoặc bị đẩy khỏi node."

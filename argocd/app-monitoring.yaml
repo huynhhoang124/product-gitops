@@ -1,0 +1,25 @@
+# Giám sát (Prometheus, Alertmanager, Grafana, exporter) quản lý bằng GitOps như ứng dụng.
+# Trước khi apply: chạy scripts/bootstrap-monitoring-secret.sh (Secret không nằm trong Git).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: monitoring
+  namespace: argocd
+  annotations:
+    notifications.argoproj.io/subscribe.on-sync-failed.discord: ""
+    notifications.argoproj.io/subscribe.on-health-degraded.discord: ""
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/huynhhoang124/product-gitops.git
+    targetRevision: main
+    path: platform/monitoring
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
