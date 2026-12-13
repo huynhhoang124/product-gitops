@@ -40,6 +40,30 @@ Cần outbound 443 ra Internet (GitHub, Docker Hub, tải K3s).
 - Độ trễ ảnh hưởng số đo: thời gian drain và rescheduling sẽ dài hơn trên LAN. Khi ghi vào báo cáo, ghi rõ điều kiện đo (qua Tailscale, có hay không trạm VPS, độ trễ do `01c` đo được).
 - Nếu cùng ngồi chung một chỗ khi demo, Tailscale tự tìm đường nối thẳng trong LAN nên cấu hình không cần đổi.
 
+### Thông số mạng thật của cụm (13/12/2026)
+
+| Thành phần | Giá trị |
+|---|---|
+| Tailnet | `tail48784a.ts.net` (tài khoản `phongpt2005@`, mọi node đăng ký dưới tài khoản này) |
+| Trạm chuyển tiếp | thiết bị `dms-relay`, IP Tailscale `100.99.201.108` (tag `tagged-devices`) |
+| VPS chạy trạm | IP công khai `125.253.114.142`, Peer Relay cổng **UDP 40000** |
+| `k3s-server` | `100.68.250.114` (VM VirtualBox NAT trên máy TV4, SSH `127.0.0.1:2222`) |
+| `k3s-worker-02` | `100.66.137.1` |
+| `k3s-prod` | `100.101.99.44` |
+| `k3s-worker-01` (đã bỏ) | `100.102.219.70` |
+
+Đường đi đo bằng `tailscale ping` từ `k3s-server`:
+
+| Lúc | `k3s-worker-02` | `k3s-prod` |
+|---|---|---|
+| 11/12 | qua relay, 146–189 ms | (chưa vào cụm) |
+| 13/12, khi vừa join | trực tiếp | qua relay `125.253.114.142:40000`, ~59 ms |
+| 13/12, 05:10 UTC | trực tiếp `118.71.127.79`, **22 ms** | trực tiếp `1.55.95.232`, **17 ms** |
+
+Tailscale tự chuyển từ relay sang đường trực tiếp khi xuyên NAT được, nên cùng một cặp máy có thể lúc 17 ms, lúc 60–190 ms. Khi ghi số đo vào báo cáo, ghi kèm đường đi lúc đo (`tailscale status`).
+
+Kiểm tra nhanh: `tailscale status | grep -E "k3s-|dms-relay"` và `tailscale ping k3s-prod` (dòng kết quả ghi `via peer-relay(...)` hay `via <IP>:<cổng>` trực tiếp).
+
 ### Chế độ `lan` (dự phòng)
 
 - Cả 5 máy cắm chung một router riêng (dây LAN), VM dùng Bridged Adapter, IP tĩnh.
@@ -220,7 +244,7 @@ Những điểm trên lấy từ tài liệu của dự án phân tán, chưa ki
 
 ## 7. Kết quả thực tế đã đo (cụm đang chạy)
 
-**Môi trường (13/12/2026):** K3s `v1.34.13+k3s1`, 3 node nối qua Tailscale: `k3s-server` (VM VirtualBox 2 vCPU / 4 GB, máy TV4), `k3s-worker-02` (máy thành viên, Ubuntu 22.04, đường Tailscale trực tiếp), `k3s-prod` (máy thành viên, Ubuntu 24.04, qua Peer Relay `dms-relay`, ~59 ms). `k3s-worker-01` đã bỏ khỏi cụm (máy không còn dùng); `k3s-prod` thay vai node thứ 3 và giữ Postgres. Trên cụm: Argo CD v3.6.4, Argo Rollouts v1.11.0, Kyverno v1.20.0 (đúng bản repo TV1 ghim), app `product-staging` + `product-prod` + `platform-policies` đều **Synced / Healthy**.
+**Môi trường (13/12/2026):** K3s `v1.34.13+k3s1`, 3 node nối qua Tailscale: `k3s-server` (VM VirtualBox 2 vCPU / 4 GB, máy TV4), `k3s-worker-02` (máy thành viên, Ubuntu 22.04, đường Tailscale trực tiếp), `k3s-prod` (máy thành viên, Ubuntu 24.04; lúc đo drain qua Peer Relay `dms-relay` ~59 ms, sau đó Tailscale chuyển sang đường trực tiếp ~17 ms). `k3s-worker-01` đã bỏ khỏi cụm (máy không còn dùng); `k3s-prod` thay vai node thứ 3 và giữ Postgres. Trên cụm: Argo CD v3.6.4, Argo Rollouts v1.11.0, Kyverno v1.20.0 (đúng bản repo TV1 ghim), app `product-staging` + `product-prod` + `platform-policies` đều **Synced / Healthy**.
 
 | Hạng mục | Kết quả |
 |---|---|
