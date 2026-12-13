@@ -1,0 +1,78 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files:
+  - /etc/prometheus/alerts.yml
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: [alertmanager:9093]
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: [localhost:9090]
+
+  # Mọi Pod web (Deployment ở staging, Rollout ở production) gọi trực tiếp vào Pod, không qua Service,
+  # để có số đo của từng replica. Nhãn `namespace` dùng trong AnalysisTemplate error-rate và cảnh báo.
+  - job_name: product-web
+    kubernetes_sd_configs:
+      - role: pod
+        namespaces:
+          names: [product-staging, product-prod]
+        selectors:
+          - role: pod
+            label: app=web
+    relabel_configs:
+      - source_labels: [__meta_kubernetes_pod_container_port_name]
+        regex: http
+        action: keep
+      - source_labels: [__meta_kubernetes_pod_phase]
+        regex: Running
+        action: keep
+      - source_labels: [__meta_kubernetes_namespace]
+        target_label: namespace
+      - source_labels: [__meta_kubernetes_pod_name]
+        target_label: pod
+      - source_labels: [__meta_kubernetes_pod_node_name]
+        target_label: node
+
+  # node-exporter chạy hostNetwork, IP của Pod chính là IP node
+  - job_name: node
+    kubernetes_sd_configs:
+      - role: pod
+        namespaces:
+          names: [monitoring]
+        selectors:
+          - role: pod
+            label: app=node-exporter
+    relabel_configs:
+      - source_labels: [__meta_kubernetes_pod_container_port_name]
+        regex: metrics
+        action: keep
+      - source_labels: [__meta_kubernetes_pod_node_name]
+        target_label: node
+      - source_labels: [__meta_kubernetes_pod_node_name]
+        target_label: instance
+
+  # Độ trễ người dùng thấy: blackbox gọi GET /products qua Service web
+  - job_name: blackbox
+    metrics_path: /probe
+    params:
+      module: [http_2xx]
+    static_configs:
+      - targets: [http://web.product-staging.svc.cluster.local/products]
+        labels:
+          namespace: product-staging
+      - targets: [http://web.product-prod.svc.cluster.local/products]
+        labels:
+          namespace: product-prod
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: blackbox-exporter:9115
