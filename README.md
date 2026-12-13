@@ -46,6 +46,7 @@ scripts/                 bootstrap secret DB và giám sát, cài Rollouts + Kyv
 
 Ruleset `protect-main` bắt mọi thay đổi trên `main` phải qua PR, trừ **deploy key** `ci-product-web`.
 Private key nằm trong secret `GITOPS_DEPLOY_KEY` của `product-web`; key chỉ ghi được repo này (least privilege).
+Ruleset bật ngày 2026-12-12: repo này cần PR + 1 approve + Code Owner. `product-web` cần thêm 2 check `test`, `build-scan-push` xanh (`scripts/setup-protection.sh` của repo đó).
 
 Cập nhật staging (job trên `main` của product-web):
 
@@ -178,6 +179,8 @@ Lần 2 (PR #12 của TV2, commit c9e48b2): CI xanh, staging Healthy, PR promote
 |---|---|
 | Pod dùng `docker.io/thanhdat1182005/product-web:sha256-39bf….sig` (có trên Docker Hub, không có chữ ký cosign), `--dry-run=server` | Bị chặn ở cả `product-staging` và `product-prod`: `failed to verify cosign signatures: no signatures found`. Image đã ký (digest production) đi qua |
 | `kubectl -n product-prod set env deploy/web DB_HOST=postgres-wrong` (Pod canary không Ready) | Rollout `Degraded`, `RolloutAborted ... has timed out progressing` sau 133s (`progressDeadlineSeconds: 120`). Stable trả `/health/ready` 200 suốt: 0 / 93 lỗi. Trả `DB_HOST` và sync Argo CD → Synced + Healthy |
+
+Đo thêm 2 lần cùng cách (script đo trong container K3s, poll NodePort 30090 mỗi giây, image `3bf2d3c`): hủy sau 132s và 132s, 0 / 109 và 0 / 108 lỗi trên stable. Ba lần: 133s, 132s, 132s; thời gian chủ yếu do `progressDeadlineSeconds: 120`. Đặt lại `DB_HOST=postgres` thì Rollout về Healthy sau ~5s, Argo CD Synced + Healthy.
 
 Chưa thử: thông báo Discord (chưa có webhook), canary bị AnalysisRun đánh trượt (cần app trả lỗi mà vẫn Ready, dùng nhánh `demo/bug-logic` của TV2).
 Đây là số đo trên máy thử, không phải số chính thức của cụm 3 node.
