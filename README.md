@@ -33,12 +33,12 @@ scripts/                 bootstrap secret DB, cài Rollouts + Kyverno, cài Argo
 - **TV2 (app):** lắng nghe cổng `8000`; có `/health/live` (không kiểm tra DB), `/health/ready` (có kiểm tra DB), `/version` (trả SHA). Đọc DB qua env `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`.
 - **TV3 (CI):** Pod chạy `runAsUser: 10001`, `runAsNonRoot: true`. Image `docker.io/<DOCKERHUB_USER>/product-web`, ký bằng cosign keyless từ workflow của `huynhhoang124/product-web` trên `main` (Kyverno kiểm tra). Lần đầu CI chạy `kustomize edit set image`, image mẫu trong overlay sẽ được thay bằng image thật, nên không cần sửa tay `DOCKERHUB_USER`.
 - **Image mẫu:** khi chưa có image thật, 2 overlay dùng `traefik/whoami:v1.12.0` (trả 200 ở mọi đường dẫn, nghe cổng 8000 nhờ env `WHOAMI_PORT_NUMBER`). Đủ để thử Synced/Healthy, rolling update, canary, drift.
-- **TV4 (hạ tầng):** gắn label
+- **TV4 (hạ tầng):** script, tài liệu và số đo trong [infra/](infra/README.md). Cụm thật: `k3s-server`, `k3s-worker-02`, `k3s-prod` (thay `k3s-worker-01`, giữ Postgres). Nhãn do `infra/scripts/04-label-nodes.sh` gắn:
   ```
-  kubectl label node k3s-worker-01 product/app=true product/db=true
+  kubectl label node k3s-prod product/app=true product/db=true
   kubectl label node k3s-worker-02 product/app=true
   ```
-  Không dùng một key `role` cho cả app và db vì worker-01 cần cả hai. K3s ≥ 1.30 (dùng `preStop.sleep`). StorageClass `local-path` có sẵn trong K3s.
+  Không dùng một key `role` cho cả app và db vì node giữ Postgres cần cả hai. K3s ≥ 1.30 (dùng `preStop.sleep`). StorageClass `local-path` có sẵn trong K3s.
   Plan B 1 node: gắn cả hai label lên node đó (`kubectl label node <tên> product/app=true product/db=true`).
 
 ### CI ghi vào repo này thế nào
@@ -70,18 +70,19 @@ PR do token của TV3 mở, nên Release Manager duyệt được (không tự d
 
 ## Dựng từ đầu (thứ tự)
 
-1. Cluster 3 node Ready, đã gắn label (TV4).
+1. Cluster 3 node Ready, đã gắn label (TV4): `infra/scripts/10-finish-when-ready.sh`, rồi `kubectl apply -f infra/manifests/coredns-custom.yaml` (xem [infra/README.md](infra/README.md) mục 7, 9).
 2. Trên máy có `gh`: `bash scripts/setup-github.sh <user-TV2> <user-TV3> <user-TV4> <user-TV5>`.
 3. Trên server K3s (M1 hoặc Plan B), clone repo này rồi:
    ```
    bash scripts/bootstrap-db-secret.sh
    bash scripts/install-platform.sh
+   bash infra/manifests/kyverno-admission-on-server.sh   # TV4: webhook Kyverno cạnh API server
    export DISCORD_WEBHOOK_URL=https://discord.com/api/webhooks/...
    bash scripts/install-argocd.sh
    ```
 4. Đổi mật khẩu admin theo hướng dẫn script in ra.
 
-Phiên bản đã dùng: Argo CD `v3.6.4`, Argo Rollouts `v1.11.0`, Kyverno `v1.20.0`. K3s: ghi lại sau khi TV4 cài (`k3s --version`).
+Phiên bản đã dùng: Argo CD `v3.6.4`, Argo Rollouts `v1.11.0`, Kyverno `v1.20.0`. K3s `v1.34.13+k3s1` (TV4).
 
 ## Vận hành
 
