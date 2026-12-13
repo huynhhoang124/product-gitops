@@ -1,0 +1,120 @@
+# Test đơn vị cho 4 cảnh báo, chạy: promtool test rules platform/monitoring/tests/alerts_test.yml
+# (Argo CD không đọc thư mục này vì kustomization.yaml không liệt kê nó)
+rule_files:
+  - ../config/alerts.yml
+evaluation_interval: 15s
+
+tests:
+  # Staging: 1 req/s trả 200 và 0,33 req/s trả 503 => 25% lỗi. Production chỉ có 200 => không báo.
+  - interval: 15s
+    input_series:
+      - series: 'http_requests_total{job="product-web",namespace="product-staging",pod="a",method="GET",path="/products",status="200"}'
+        values: '0+15x20'
+      - series: 'http_requests_total{job="product-web",namespace="product-staging",pod="a",method="GET",path="/products",status="503"}'
+        values: '0+5x20'
+      - series: 'http_requests_total{job="product-web",namespace="product-prod",pod="b",method="GET",path="/products",status="200"}'
+        values: '0+15x20'
+    alert_rule_test:
+      - eval_time: 30s
+        alertname: WebHighErrorRate
+        exp_alerts: []
+      - eval_time: 3m
+        alertname: WebHighErrorRate
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              namespace: product-staging
+            exp_annotations:
+              summary: "product-staging: tỉ lệ lỗi 5xx 25%"
+              description: "Hơn 5% request vào product-web trả 5xx trong 1 phút liên tục."
+
+  # Staging còn 1 Pod (Pod b trả up=0), production không còn Pod nào (không có chuỗi up)
+  - interval: 15s
+    input_series:
+      - series: 'up{job="product-web",namespace="product-staging",pod="a"}'
+        values: '1x20'
+      - series: 'up{job="product-web",namespace="product-staging",pod="b"}'
+        values: '1 1 1 1 0x16'
+    alert_rule_test:
+      - eval_time: 30s
+        alertname: WebPodDown
+        exp_alerts: []
+      - eval_time: 3m
+        alertname: WebPodDown
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              namespace: product-staging
+            exp_annotations:
+              summary: "product-staging: chỉ còn 1 Pod web chạy (mong muốn 2)"
+              description: "Số Pod web trả /metrics thấp hơn 2 trong 1 phút liên tục."
+          - exp_labels:
+              severity: critical
+              job: product-web
+              namespace: product-prod
+            exp_annotations:
+              summary: "product-prod: chỉ còn 0 Pod web chạy (mong muốn 2)"
+              description: "Số Pod web trả /metrics thấp hơn 2 trong 1 phút liên tục."
+
+  # Đủ 2 Pod ở cả 2 namespace => không báo
+  - interval: 15s
+    input_series:
+      - series: 'up{job="product-web",namespace="product-staging",pod="a"}'
+        values: '1x20'
+      - series: 'up{job="product-web",namespace="product-staging",pod="b"}'
+        values: '1x20'
+      - series: 'up{job="product-web",namespace="product-prod",pod="c"}'
+        values: '1x20'
+      - series: 'up{job="product-web",namespace="product-prod",pod="d"}'
+        values: '1x20'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: WebPodDown
+        exp_alerts: []
+
+  # Staging chậm 800 ms, production 40 ms
+  - interval: 15s
+    input_series:
+      - series: 'probe_duration_seconds{job="blackbox",namespace="product-staging",instance="http://web.product-staging.svc.cluster.local/products"}'
+        values: '0.8x20'
+      - series: 'probe_duration_seconds{job="blackbox",namespace="product-prod",instance="http://web.product-prod.svc.cluster.local/products"}'
+        values: '0.04x20'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: WebHighLatency
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: blackbox
+              namespace: product-staging
+              instance: http://web.product-staging.svc.cluster.local/products
+            exp_annotations:
+              summary: "product-staging: GET /products mất 800ms"
+              description: "Độ trễ trung bình 1 phút vượt 500 ms (local đo p95 khoảng 50 ms)."
+
+  # worker-02 còn 10% RAM trống (dùng 90%), worker-01 dùng 50%; ngưỡng phải giữ 2 phút
+  - interval: 15s
+    input_series:
+      - series: 'node_memory_MemTotal_bytes{job="node",node="k3s-worker-02",instance="k3s-worker-02"}'
+        values: '4000000000x30'
+      - series: 'node_memory_MemAvailable_bytes{job="node",node="k3s-worker-02",instance="k3s-worker-02"}'
+        values: '400000000x30'
+      - series: 'node_memory_MemTotal_bytes{job="node",node="k3s-prod",instance="k3s-prod"}'
+        values: '4000000000x30'
+      - series: 'node_memory_MemAvailable_bytes{job="node",node="k3s-prod",instance="k3s-prod"}'
+        values: '2000000000x30'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: NodeMemoryHigh
+        exp_alerts: []
+      - eval_time: 3m
+        alertname: NodeMemoryHigh
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: node
+              node: k3s-worker-02
+              instance: k3s-worker-02
+            exp_annotations:
+              summary: "k3s-worker-02: RAM dùng 90%"
+              description: "Node dùng hơn 85% RAM trong 2 phút liên tục, Pod có thể bị OOM hoặc bị đẩy khỏi node."

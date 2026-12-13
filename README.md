@@ -13,8 +13,9 @@ overlays/staging/        namespace product-staging, image theo tag SHA, NodePort
 overlays/production/     namespace product-prod, image theo digest, NodePort 30090,
                          Rollout canary (rollout.yaml) + AnalysisTemplate (analysis.yaml)
 platform/policies/       chính sách Kyverno: cấm latest, bắt buộc limits, bắt buộc chữ ký cosign
-argocd/                  3 Application (platform-policies, staging, prod), patch argocd-cm, Notifications Discord
-scripts/                 bootstrap secret DB, cài Rollouts + Kyverno, cài Argo CD, cấu hình GitHub
+platform/monitoring/     Prometheus, Alertmanager (Discord), Grafana + dashboard, 4 cảnh báo (xem README trong thư mục)
+argocd/                  4 Application (platform-policies, staging, prod, monitoring), patch argocd-cm, Notifications Discord
+scripts/                 bootstrap secret DB và giám sát, cài Rollouts + Kyverno, cài Argo CD, cấu hình GitHub
 .github/CODEOWNERS       overlays/production và argocd phải có Release Manager duyệt
 ```
 

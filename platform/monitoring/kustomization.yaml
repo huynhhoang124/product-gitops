@@ -1,0 +1,34 @@
+# Giám sát product-web: Prometheus, Alertmanager (báo Discord), Grafana, node-exporter, blackbox-exporter.
+# Trước khi Argo CD sync lần đầu: chạy scripts/bootstrap-monitoring-secret.sh (mật khẩu Grafana, webhook Discord).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: monitoring
+resources:
+  - namespace.yaml
+  - prometheus.yaml
+  - alertmanager.yaml
+  - node-exporter.yaml
+  - blackbox-exporter.yaml
+  - grafana.yaml
+# Tên ConfigMap có hậu tố hash: sửa file cấu hình là Pod tự khởi động lại với cấu hình mới
+configMapGenerator:
+  - name: prometheus-config
+    files:
+      - config/prometheus.yml
+      - config/alerts.yml
+  - name: alertmanager-config
+    files:
+      - config/alertmanager.yml
+  - name: blackbox-config
+    files:
+      - config/blackbox.yml
+  - name: grafana-provisioning
+    files:
+      - config/grafana-datasource.yaml
+      - config/grafana-dashboards.yaml
+  - name: grafana-dashboard-product-web
+    files:
+      - dashboards/product-web.json
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: monitoring
