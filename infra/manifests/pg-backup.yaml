@@ -1,0 +1,62 @@
+# TV4: sao lưu Postgres mỗi đêm (pg_dump) vào PVC riêng trên node product/db, giữ 7 bản gần nhất.
+# Cài: kubectl -n product-staging apply -f infra/manifests/pg-backup.yaml (tương tự cho product-prod)
+# Chạy ngay: kubectl -n product-staging create job --from=cronjob/pg-backup pg-backup-manual
+# Khôi phục: kubectl -n product-staging exec -i postgres-0 -- sh -c 'psql -U "$POSTGRES_USER" "$POSTGRES_DB"' < file.sql
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: pg-backup
+spec:
+  accessModes: ["ReadWriteOnce"]
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: pg-backup
+spec:
+  schedule: "0 2 * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 2
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      template:
+        metadata:
+          labels:
+            app: pg-backup
+        spec:
+          restartPolicy: Never
+          nodeSelector:
+            product/db: "true"
+          containers:
+            - name: dump
+              image: postgres:16-alpine
+              envFrom:
+                - secretRef:
+                    name: product-db
+              env:
+                - name: PGHOST
+                  value: postgres
+              command:
+                - sh
+                - -c
+                - |
+                  set -e
+                  f=/backup/product-$(date +%Y%m%d-%H%M%S).sql
+                  PGPASSWORD="$POSTGRES_PASSWORD" pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB" > "$f"
+                  ls -1t /backup/product-*.sql | tail -n +8 | xargs -r rm -f
+                  echo "đã lưu $f ($(wc -c < "$f") byte)"
+              resources:
+                requests: { cpu: 10m, memory: 32Mi }
+                limits: { cpu: 200m, memory: 128Mi }
+              volumeMounts:
+                - { name: backup, mountPath: /backup }
+          volumes:
+            - name: backup
+              persistentVolumeClaim:
+                claimName: pg-backup
